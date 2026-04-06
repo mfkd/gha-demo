@@ -28,14 +28,11 @@ concurrency:
 
 jobs:
   demo:
-    name: Demo on ${{ matrix.os }} for ${{ matrix.track }}
-    runs-on: ${{ matrix.os }}
+    name: Demo on ubuntu-latest for ${{ matrix.track }}
+    runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        os:
-          - ubuntu-latest
-          - macos-latest
         track:
           - smoke
           - extended
@@ -65,7 +62,7 @@ jobs:
         id: context
         uses: ./.github/actions/collect-context
         with:
-          label: push-pr-${{ matrix.os }}-${{ matrix.track }}
+          label: push-pr-ubuntu-latest-${{ matrix.track }}
           output-dir: artifacts
 
       - name: Build payload sample
@@ -74,11 +71,11 @@ jobs:
             "push-pr" \
             "${{ github.event_name }}" \
             "cache=${{ steps.prime.outputs.cache_status }}" \
-            "${{ matrix.track }}" > artifacts/payload-${{ matrix.os }}-${{ matrix.track }}.json
+            "${{ matrix.track }}" > artifacts/payload-ubuntu-latest-${{ matrix.track }}.json
 
       - name: Define artifact name
         id: names
-        run: echo "artifact_name=push-pr-${{ matrix.os }}-${{ matrix.track }}" >> "$GITHUB_OUTPUT"
+        run: echo "artifact_name=push-pr-ubuntu-latest-${{ matrix.track }}" >> "$GITHUB_OUTPUT"
 
       - name: Upload artifact bundle
         uses: actions/upload-artifact@v4
@@ -86,11 +83,10 @@ jobs:
           name: ${{ steps.names.outputs.artifact_name }}
           path: |
             ${{ steps.context.outputs.report-file }}
-            artifacts/payload-${{ matrix.os }}-${{ matrix.track }}.json
+            artifacts/payload-ubuntu-latest-${{ matrix.track }}.json
 
       - name: Write demo summary
         run: |
           bash scripts/write-summary.sh \
             "Push or PR Demo" \
             "Event: \`${{ github.event_name }}\`\n\nTrack: \`${{ matrix.track }}\`\n\nCache status: \`${{ steps.prime.outputs.cache_status }}\`\n\nArtifact: \`${{ steps.names.outputs.artifact_name }}\`"
-

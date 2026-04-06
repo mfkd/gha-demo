@@ -208,7 +208,7 @@ When the workflows run, inspect:
 - artifact contents in the run summary
 - cache hit or miss messages in `push-pr.yml`
 - step summary content on each workflow run
-- matrix variation across `ubuntu-latest` and `macos-latest`
+- matrix variation across `smoke` and `extended` tracks
 - outputs passed from `reusable-core.yml` into `call-reusable.yml`
 - the payload details rendered by `repository-dispatch.yml`
 
