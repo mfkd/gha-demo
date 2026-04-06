@@ -1,0 +1,40 @@
+name: Validate Demo
+
+on:
+  push:
+    paths:
+      - ".github/**"
+      - "scripts/**"
+      - "README.md"
+  pull_request:
+    paths:
+      - ".github/**"
+      - "scripts/**"
+      - "README.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: Validate shell and workflow files
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate shell syntax
+        run: bash -n scripts/*.sh
+
+      - name: Validate workflow syntax with actionlint
+        uses: rhysd/actionlint@v1
+        with:
+          fail_on_error: true
+
+      - name: Write summary
+        run: |
+          bash scripts/write-summary.sh \
+            "Validation Complete" \
+            "Shell scripts passed \`bash -n\` and GitHub workflow files passed \`actionlint\`."
+

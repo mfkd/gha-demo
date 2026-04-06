@@ -1,0 +1,35 @@
+name: Call Reusable Workflow
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  invoke:
+    name: Invoke reusable workflow
+    uses: ./.github/workflows/reusable-core.yml
+    with:
+      name: caller-demo
+      upload_artifact: true
+
+  consume:
+    name: Consume reusable outputs
+    needs: invoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report reusable outputs
+        run: |
+          echo "artifact_name=${{ needs.invoke.outputs.artifact_name }}"
+          echo "run_label=${{ needs.invoke.outputs.run_label }}"
+
+      - name: Write summary
+        run: |
+          {
+            echo "## Reusable Workflow Outputs"
+            echo
+            echo "- Artifact: \`${{ needs.invoke.outputs.artifact_name }}\`"
+            echo "- Run label: \`${{ needs.invoke.outputs.run_label }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+

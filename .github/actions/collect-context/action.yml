@@ -1,0 +1,36 @@
+name: Collect Context
+description: Gather run metadata, create a JSON report, and write a job summary.
+inputs:
+  label:
+    description: Human-friendly label for the report and summary.
+    required: false
+    default: demo
+  output-dir:
+    description: Directory where the JSON report will be written.
+    required: false
+    default: artifacts
+outputs:
+  report-file:
+    description: Path to the generated JSON report.
+    value: ${{ steps.collect.outputs.report_file }}
+  report-name:
+    description: File name of the generated JSON report.
+    value: ${{ steps.collect.outputs.report_name }}
+runs:
+  using: composite
+  steps:
+    - id: collect
+      shell: bash
+      run: |
+        set -euo pipefail
+        mapfile -t lines < <(bash "${{ github.action_path }}/../../../scripts/generate-context-report.sh" "${{ inputs.label }}" "${{ inputs.output-dir }}")
+        for line in "${lines[@]}"; do
+          echo "$line" >> "$GITHUB_OUTPUT"
+        done
+
+    - shell: bash
+      run: |
+        set -euo pipefail
+        bash "${{ github.action_path }}/../../../scripts/write-summary.sh" \
+          "Collected Context" \
+          "Label: \`${{ inputs.label }}\`\n\nReport file: \`${{ steps.collect.outputs.report_file }}\`\n\nEvent: \`${{ github.event_name }}\`"

@@ -1,0 +1,70 @@
+name: Reusable Core
+
+on:
+  workflow_call:
+    inputs:
+      name:
+        description: Name used for the report and artifact labels
+        required: true
+        type: string
+      upload_artifact:
+        description: Whether this reusable workflow should upload its artifact
+        required: false
+        default: true
+        type: boolean
+    secrets:
+      demo_token:
+        required: false
+    outputs:
+      artifact_name:
+        description: Name of the uploaded artifact
+        value: ${{ jobs.reusable.outputs.artifact_name }}
+      run_label:
+        description: Run label derived from the provided input
+        value: ${{ jobs.reusable.outputs.run_label }}
+
+permissions:
+  contents: read
+
+jobs:
+  reusable:
+    name: Reusable job
+    runs-on: ubuntu-latest
+    outputs:
+      artifact_name: ${{ steps.names.outputs.artifact_name }}
+      run_label: ${{ steps.names.outputs.run_label }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Capture context
+        uses: ./.github/actions/collect-context
+        with:
+          label: reusable-${{ inputs.name }}
+          output-dir: artifacts
+
+      - name: Build reusable payload
+        run: |
+          token_state="absent"
+          if [[ -n "${{ secrets.demo_token }}" ]]; then
+            token_state="present"
+          fi
+          bash scripts/build-payload.sh \
+            "${{ inputs.name }}" \
+            "workflow_call" \
+            "demo_token=${token_state}" \
+            "normal" > artifacts/reusable-payload.json
+
+      - name: Define outputs
+        id: names
+        run: |
+          echo "artifact_name=reusable-$(echo '${{ inputs.name }}' | tr '[:upper:] ' '[:lower:]-')" >> "$GITHUB_OUTPUT"
+          echo "run_label=${{ inputs.name }}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload reusable artifact
+        if: inputs.upload_artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.names.outputs.artifact_name }}
+          path: artifacts/
+

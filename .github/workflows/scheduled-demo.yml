@@ -1,0 +1,38 @@
+name: Scheduled Demo
+
+on:
+  schedule:
+    - cron: "17 6 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scheduled:
+    name: Run scheduled example
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Capture context
+        uses: ./.github/actions/collect-context
+        with:
+          label: scheduled-demo
+          output-dir: artifacts
+
+      - name: Build scheduled payload
+        run: |
+          bash scripts/build-payload.sh \
+            "scheduled-demo" \
+            "${{ github.event_name }}" \
+            "default-branch cron demonstration" \
+            "normal" > artifacts/scheduled-payload.json
+
+      - name: Upload scheduled artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: scheduled-demo-${{ github.run_number }}
+          path: artifacts/
+

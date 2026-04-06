@@ -1,0 +1,44 @@
+name: Comment Command Demo
+
+on:
+  issue_comment:
+    types:
+      - created
+
+permissions:
+  contents: read
+  issues: read
+  pull-requests: read
+
+jobs:
+  command:
+    name: Respond to PR slash command
+    if: github.event.issue.pull_request && contains(github.event.comment.body, '/demo-run')
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Capture context
+        uses: ./.github/actions/collect-context
+        with:
+          label: issue-comment-demo
+          output-dir: artifacts
+
+      - name: Validate slash command
+        run: bash scripts/event-guard.sh contains "/demo-run" "${{ github.event.comment.body }}"
+
+      - name: Build comment payload
+        run: |
+          bash scripts/build-payload.sh \
+            "issue-comment" \
+            "${{ github.actor }}" \
+            "${{ github.event.comment.body }}" \
+            "normal" > artifacts/comment-command.json
+
+      - name: Upload command artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: comment-command-${{ github.run_number }}
+          path: artifacts/
+

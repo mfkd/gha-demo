@@ -1,0 +1,117 @@
+name: Manual Playground
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_env:
+        description: Target environment label for the demo
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - stage
+          - prod
+      run_matrix:
+        description: Expand into a small matrix job
+        required: true
+        default: false
+        type: boolean
+      should_fail:
+        description: Force the workflow to fail after collecting context
+        required: true
+        default: false
+        type: boolean
+      note:
+        description: Optional note to display in summaries and payloads
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: manual-playground-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  prepare:
+    name: Prepare manual demo
+    runs-on: ubuntu-latest
+    environment: demo
+    outputs:
+      selected_env: ${{ steps.capture.outputs.target_env }}
+      matrix_enabled: ${{ steps.capture.outputs.run_matrix }}
+      artifact_name: ${{ steps.artifact.outputs.name }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Capture context
+        uses: ./.github/actions/collect-context
+        with:
+          label: manual-${{ inputs.target_env }}
+          output-dir: artifacts
+
+      - name: Process manual inputs
+        id: capture
+        run: |
+          mapfile -t lines < <(bash scripts/manual-control.sh "${{ inputs.target_env }}" "${{ inputs.run_matrix }}" "${{ inputs.should_fail }}" "${{ inputs.note }}")
+          for line in "${lines[@]}"; do
+            echo "$line" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Build manual payload
+        run: |
+          bash scripts/build-payload.sh \
+            "manual-playground" \
+            "${{ github.actor }}" \
+            "${{ inputs.note }}" \
+            "${{ inputs.target_env }}" > artifacts/manual-payload.json
+
+      - name: Define artifact name
+        id: artifact
+        run: echo "name=manual-${{ inputs.target_env }}-${{ github.run_number }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload manual artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.artifact.outputs.name }}
+          path: artifacts/
+
+  matrix-demo:
+    name: Optional matrix path
+    needs: prepare
+    if: needs.prepare.outputs.matrix_enabled == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        region:
+          - eu-west
+          - us-east
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Write region summary
+        run: |
+          bash scripts/write-summary.sh \
+            "Manual Matrix Leg" \
+            "Environment: \`${{ needs.prepare.outputs.selected_env }}\`\n\nRegion: \`${{ matrix.region }}\`"
+
+  finalize:
+    name: Finalize manual demo
+    needs:
+      - prepare
+      - matrix-demo
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report final state
+        run: |
+          echo "Selected env: ${{ needs.prepare.outputs.selected_env }}"
+          echo "Matrix enabled: ${{ needs.prepare.outputs.matrix_enabled }}"
+          echo "Artifact: ${{ needs.prepare.outputs.artifact_name }}"
+

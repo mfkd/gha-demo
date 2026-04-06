@@ -1,0 +1,96 @@
+name: Push and PR Demo
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+    paths:
+      - ".github/workflows/push-pr.yml"
+      - ".github/actions/**"
+      - "scripts/**"
+      - "README.md"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/push-pr.yml"
+      - ".github/actions/**"
+      - "scripts/**"
+      - "README.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: push-pr-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  demo:
+    name: Demo on ${{ matrix.os }} for ${{ matrix.track }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - ubuntu-latest
+          - macos-latest
+        track:
+          - smoke
+          - extended
+    outputs:
+      artifact_name: ${{ steps.names.outputs.artifact_name }}
+      report_file: ${{ steps.context.outputs.report-file }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Restore synthetic cache
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: .demo-cache
+          key: demo-cache-${{ runner.os }}-${{ matrix.track }}-${{ hashFiles('scripts/*.sh') }}
+
+      - name: Prime cache contents
+        id: prime
+        run: |
+          mapfile -t lines < <(bash scripts/prime-cache.sh "${{ runner.os }}-${{ matrix.track }}")
+          for line in "${lines[@]}"; do
+            echo "$line" >> "$GITHUB_OUTPUT"
+          done
+
+      - name: Capture context report
+        id: context
+        uses: ./.github/actions/collect-context
+        with:
+          label: push-pr-${{ matrix.os }}-${{ matrix.track }}
+          output-dir: artifacts
+
+      - name: Build payload sample
+        run: |
+          bash scripts/build-payload.sh \
+            "push-pr" \
+            "${{ github.event_name }}" \
+            "cache=${{ steps.prime.outputs.cache_status }}" \
+            "${{ matrix.track }}" > artifacts/payload-${{ matrix.os }}-${{ matrix.track }}.json
+
+      - name: Define artifact name
+        id: names
+        run: echo "artifact_name=push-pr-${{ matrix.os }}-${{ matrix.track }}" >> "$GITHUB_OUTPUT"
+
+      - name: Upload artifact bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.names.outputs.artifact_name }}
+          path: |
+            ${{ steps.context.outputs.report-file }}
+            artifacts/payload-${{ matrix.os }}-${{ matrix.track }}.json
+
+      - name: Write demo summary
+        run: |
+          bash scripts/write-summary.sh \
+            "Push or PR Demo" \
+            "Event: \`${{ github.event_name }}\`\n\nTrack: \`${{ matrix.track }}\`\n\nCache status: \`${{ steps.prime.outputs.cache_status }}\`\n\nArtifact: \`${{ steps.names.outputs.artifact_name }}\`"
+

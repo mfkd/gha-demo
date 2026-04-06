@@ -1,0 +1,40 @@
+name: Workflow Run Demo
+
+on:
+  workflow_run:
+    workflows:
+      - Push and PR Demo
+    types:
+      - completed
+
+permissions:
+  contents: read
+
+jobs:
+  on-success:
+    name: React to successful upstream workflow
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Capture context
+        uses: ./.github/actions/collect-context
+        with:
+          label: workflow-run
+          output-dir: artifacts
+
+      - name: Build workflow_run payload
+        run: |
+          bash scripts/build-payload.sh \
+            "workflow-run" \
+            "${{ github.event.workflow_run.name }}" \
+            "conclusion=${{ github.event.workflow_run.conclusion }}" \
+            "${{ github.event.workflow_run.event }}" > artifacts/workflow-run.json
+
+      - name: Upload workflow_run artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: workflow-run-${{ github.run_number }}
+          path: artifacts/

@@ -1,0 +1,38 @@
+name: Repository Dispatch Demo
+
+on:
+  repository_dispatch:
+    types:
+      - demo.run
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    name: Handle repository_dispatch payload
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Capture context
+        uses: ./.github/actions/collect-context
+        with:
+          label: repository-dispatch
+          output-dir: artifacts
+
+      - name: Build dispatch payload
+        run: |
+          bash scripts/build-payload.sh \
+            "repository-dispatch" \
+            "${{ github.event.client_payload.source || 'unknown' }}" \
+            "${{ github.event.client_payload.note || 'no note supplied' }}" \
+            "${{ github.event.client_payload.priority || 'normal' }}" > artifacts/repository-dispatch.json
+
+      - name: Upload dispatch artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: repository-dispatch-${{ github.run_number }}
+          path: artifacts/
+
